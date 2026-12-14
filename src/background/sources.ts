@@ -3,8 +3,13 @@ import type { SourceId } from '../types';
 /**
  * The hostnames each source content script runs on.
  *
- * `includeSubdomains` is false for sources whose subdomains are separate apps
- * (SPWN's `crew.` fanclub), so those tabs fall through to the default popup
+ * These have to match `content_scripts.matches` in the manifest exactly: a host
+ * matched here without a content script is classified as a source tab and then
+ * fails to report, which the popup can only surface as an error.
+ *
+ * `includeSubdomains` is false everywhere because every source's subdomains are
+ * separate apps that the extension does not support: SPWN's `crew.` fanclub and
+ * YouTube's `music.`/`m.` sites. Those tabs fall through to the default popup
  * instead of being reported as an unreachable source tab.
  *
  * This is the single place to register a new source in the background: adding a
@@ -15,7 +20,7 @@ const SOURCE_HOSTS: Record<
     SourceId,
     { hosts: readonly string[]; includeSubdomains: boolean }
 > = {
-    youtube: { hosts: ['youtube.com'], includeSubdomains: true },
+    youtube: { hosts: ['www.youtube.com'], includeSubdomains: false },
     spwn: { hosts: ['spwn.jp', 'www.spwn.jp'], includeSubdomains: false },
 };
 

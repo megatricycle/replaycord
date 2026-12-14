@@ -12,7 +12,7 @@
         "https://www.spwn.jp/*",
         "https://discord.com/*"
     ],
-    "permissions": ["storage", "clipboardWrite"],
+    "permissions": ["storage"],
     "content_scripts": [
         {
             "js": ["youtube/script.js"],

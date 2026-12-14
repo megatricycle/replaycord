@@ -50,11 +50,16 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
     // While playing the input mirrors the authoritative live clock instead.
     const [draft, setDraft] = useState('');
 
-    useEffect(() => {
+    function syncPausedDraft() {
         if (manualSyncState?.isPaused) {
             setDraft(formatLocalDateTimeInput(manualSyncState.currentDateTime));
         }
-    }, [manualSyncState?.isPaused, manualSyncState?.currentDateTime]);
+    }
+
+    useEffect(syncPausedDraft, [
+        manualSyncState?.isPaused,
+        manualSyncState?.currentDateTime,
+    ]);
 
     function refresh() {
         void queryClient.invalidateQueries({

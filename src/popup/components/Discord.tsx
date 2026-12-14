@@ -74,7 +74,7 @@ export function Discord() {
             : null;
     const warnedSourceError = useRef<string | null>(null);
 
-    useEffect(() => {
+    function reportSourceError() {
         if (
             sourceErrorKey === null ||
             warnedSourceError.current === sourceErrorKey
@@ -94,7 +94,13 @@ export function Discord() {
             },
             'The source tab reported an error; showing the sync selector',
         );
-    }, [sourceErrorKey, sourceInformation, tabInformation?.id]);
+    }
+
+    useEffect(reportSourceError, [
+        sourceErrorKey,
+        sourceInformation,
+        tabInformation?.id,
+    ]);
 
     if (tabInformationError || sourceInformationError) {
         return (

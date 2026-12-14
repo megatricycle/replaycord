@@ -17,7 +17,7 @@ type ErrorPageProps = {
 export function ErrorPage({ context, errors = [] }: ErrorPageProps) {
     const logged = useRef(false);
 
-    useEffect(() => {
+    function logFailureOnce() {
         // The page re-renders while it is visible (query polling, parent
         // state), but the reason only has to reach the console once per visit.
         if (logged.current) {
@@ -36,7 +36,9 @@ export function ErrorPage({ context, errors = [] }: ErrorPageProps) {
 
         logged.current = true;
         reportPopupError(context, ...failures);
-    }, [context, errors]);
+    }
+
+    useEffect(logFailureOnce, [context, errors]);
 
     return (
         <GenericMessagePage icon={FaRegMeh} showTitleBar={false}>

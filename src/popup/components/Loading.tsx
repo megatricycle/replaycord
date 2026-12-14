@@ -9,11 +9,13 @@ const APPEAR_DELAY_MS = 25;
 export function Loading() {
     const [isVisible, setIsVisible] = useState(false);
 
-    useEffect(() => {
+    function showAfterDelay() {
         const timer = setTimeout(() => setIsVisible(true), APPEAR_DELAY_MS);
 
         return () => clearTimeout(timer);
-    }, []);
+    }
+
+    useEffect(showAfterDelay, []);
 
     if (!isVisible) {
         return null;

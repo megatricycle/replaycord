@@ -20,7 +20,6 @@
     --color-input: rgb(0 0 0 / 0.3);
     --color-overlay: rgb(0 0 0 / 0.75);
     --color-link: oklch(70.7% 0.165 254.624); /* blue-400 */
-    --color-link-hover: oklch(80.9% 0.105 251.813); /* blue-300 */
 
     /* Sync status */
     --color-syncing: #34d399; /* emerald-400 */

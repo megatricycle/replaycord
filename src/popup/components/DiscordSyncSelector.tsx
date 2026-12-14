@@ -74,7 +74,7 @@ export function DiscordSyncSelector({
                 <p className="mb-4">{NO_SOURCE_GUIDANCE}</p>
                 <button
                     type="button"
-                    className="p-1 cursor-pointer font-bold text-link hover:text-link-hover"
+                    className="p-1 cursor-pointer font-bold text-link"
                     onClick={handleManualSync}
                 >
                     ...or sync manually

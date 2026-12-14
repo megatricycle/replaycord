@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "Replaycord",
     "description": "Automatically scroll Discord chat to match the livestream replay you're watching",
-    "version": "0.1",
+    "version": "1.0",
     "action": {
         "default_popup": "popup/index.html"
     },

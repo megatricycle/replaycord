@@ -1,0 +1,7 @@
+title: Replaycord
+description: Privacy policy and information for the Replaycord browser extension
+theme: minima
+lang: en
+show_downloads: false
+header_pages:
+    - privacy/index.md

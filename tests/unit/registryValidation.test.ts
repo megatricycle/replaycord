@@ -31,6 +31,22 @@ describe('isTabEntry', () => {
         expect(isTabEntry(youtubeEntry)).toBe(true);
     });
 
+    it('accepts an active Holodex tab, which has no extra metadata fields', () => {
+        expect(
+            isTabEntry({
+                type: 'holodex',
+                tabId: 3,
+                status: 'active',
+                error: null,
+                metadata: null,
+                offset: 3,
+                isPaused: false,
+                itemKey: 'multiview',
+                url: 'https://holodex.net/multiview',
+            }),
+        ).toBe(true);
+    });
+
     it('accepts a pending source tab', () => {
         expect(isTabEntry({ ...youtubeEntry, status: 'pending' })).toBe(true);
     });

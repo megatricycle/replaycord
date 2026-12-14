@@ -18,6 +18,15 @@ export type SpwnMetadata = SourceMetadataBase & {
     thumbnail: string | null;
 };
 
+/**
+ * Holodex adds a thumbnail to the shared fields. Its start time is the
+ * stream's real start, so there is no premiere or trimmed-amount case to
+ * describe.
+ */
+export type HolodexMetadata = SourceMetadataBase & {
+    thumbnail: string | null;
+};
+
 export type SourceCardMetadata = Pick<SourceMetadataBase, 'title'> & {
     thumbnail?: string | null;
     channelTitle?: string | null;
@@ -40,12 +49,14 @@ export type SerializedYouTubeMetadata = SerializedMetadata<YouTubeMetadata>;
 
 export type SerializedSpwnMetadata = SerializedMetadata<SpwnMetadata>;
 
+export type SerializedHolodexMetadata = SerializedMetadata<HolodexMetadata>;
+
 /**
  * Where a timestamp comes from. Discord is always the target, never a source.
  * Adding a member here deliberately breaks the source tables that have to be
  * filled in for every source.
  */
-export type SourceId = 'youtube' | 'spwn';
+export type SourceId = 'youtube' | 'spwn' | 'holodex';
 
 /**
  * Playback-shift options. Every source uses both: `offset` shifts its timeline
@@ -117,7 +128,15 @@ export type SpwnTabReport = SourceTabReportBase & {
     metadata: SerializedSpwnMetadata | null;
 };
 
-export type SourceTabReport = YouTubeTabReport | SpwnTabReport;
+export type HolodexTabReport = SourceTabReportBase & {
+    type: 'holodex';
+    metadata: SerializedHolodexMetadata | null;
+};
+
+export type SourceTabReport =
+    | YouTubeTabReport
+    | SpwnTabReport
+    | HolodexTabReport;
 
 export type DiscordTabReport = {
     url: string;
@@ -149,7 +168,9 @@ export type YouTubeTabEntry = YouTubeTabReport & SourceTabEntryBase;
 
 export type SpwnTabEntry = SpwnTabReport & SourceTabEntryBase;
 
-export type SourceTabEntry = YouTubeTabEntry | SpwnTabEntry;
+export type HolodexTabEntry = HolodexTabReport & SourceTabEntryBase;
+
+export type SourceTabEntry = YouTubeTabEntry | SpwnTabEntry | HolodexTabEntry;
 
 export type DiscordTabEntry = DiscordTabReport & {
     type: 'discord';
@@ -247,7 +268,15 @@ export type SpwnTabInformation = SourceTabInformationBase & {
     metadata: SerializedSpwnMetadata | null;
 };
 
-export type SourceTabInformation = YouTubeTabInformation | SpwnTabInformation;
+export type HolodexTabInformation = SourceTabInformationBase & {
+    type: 'holodex';
+    metadata: SerializedHolodexMetadata | null;
+};
+
+export type SourceTabInformation =
+    | YouTubeTabInformation
+    | SpwnTabInformation
+    | HolodexTabInformation;
 
 export type YouTubeTabInformationValid = Omit<
     YouTubeTabInformation,
@@ -260,9 +289,17 @@ export type SpwnTabInformationValid = Omit<SpwnTabInformation, 'metadata'> & {
     metadata: SerializedSpwnMetadata;
 };
 
+export type HolodexTabInformationValid = Omit<
+    HolodexTabInformation,
+    'metadata'
+> & {
+    metadata: SerializedHolodexMetadata;
+};
+
 export type SourceTabInformationValid =
     | YouTubeTabInformationValid
-    | SpwnTabInformationValid;
+    | SpwnTabInformationValid
+    | HolodexTabInformationValid;
 
 export type SyncOwner =
     | { kind: 'source'; sourceTabId: number }

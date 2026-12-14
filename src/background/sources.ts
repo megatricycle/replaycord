@@ -22,6 +22,7 @@ const SOURCE_HOSTS: Record<
 > = {
     youtube: { hosts: ['www.youtube.com'], includeSubdomains: false },
     spwn: { hosts: ['spwn.jp', 'www.spwn.jp'], includeSubdomains: false },
+    holodex: { hosts: ['holodex.net'], includeSubdomains: false },
 };
 
 const SOURCE_IDS = Object.keys(SOURCE_HOSTS) as SourceId[];

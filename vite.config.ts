@@ -6,6 +6,8 @@ import { defineConfig } from 'vite-plus';
 const ENTRIES = {
     'background/script': 'background/script.ts',
     'discord/script': 'discord/script.ts',
+    'holodex/page': 'sources/holodex/page.ts',
+    'holodex/script': 'sources/holodex/script.ts',
     'spwn/script': 'sources/spwn/script.ts',
     'youtube/script': 'sources/youtube/script.ts',
     popup: 'popup/index.html',
@@ -102,17 +104,28 @@ export default defineConfig(() => {
                         : { [entry]: ENTRIES[entry] },
                 output: {
                     format: 'es',
+                    // The main-world half of a source shares its global scope
+                    // with the page, so every declaration the bundle emits -
+                    // including the inlined helper modules - has to stay inside
+                    // a closure. An IIFE in the entry file is not enough:
+                    // rolldown hoists the inlined modules above it.
+                    ...(entry === 'holodex/page'
+                        ? { intro: '(() => {', outro: '})();' }
+                        : {}),
                     entryFileNames: (chunk) => {
                         const facadeModuleId = chunk.facadeModuleId;
 
-                        // Source scripts live in `sources/<source>/script.ts`
-                        // and build to `<source>/script.js`.
-                        const sourceDirectory = facadeModuleId?.match(
-                            /\/sources\/([^/]+)\/script\.ts$/,
-                        )?.[1];
+                        // Source scripts live in `sources/<source>/` and build
+                        // to `<source>/<name>.js`. `page.ts` is the main-world
+                        // half of a source that needs two content scripts.
+                        const sourceMatch = facadeModuleId?.match(
+                            /\/sources\/([^/]+)\/(script|page)\.ts$/,
+                        );
+                        const sourceDirectory = sourceMatch?.[1];
+                        const sourceFile = sourceMatch?.[2];
 
-                        if (sourceDirectory) {
-                            return `${sourceDirectory}/script.js`;
+                        if (sourceDirectory && sourceFile) {
+                            return `${sourceDirectory}/${sourceFile}.js`;
                         }
 
                         const isScriptDirectory = [

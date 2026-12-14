@@ -25,7 +25,7 @@ It is published by an individual developer.
 ## What the extension handles
 
 Replaycord runs only on the sites it supports, and only in tabs you have open
-on them: `youtube.com`, `spwn.jp`, and `discord.com`.
+on them: `youtube.com`, `spwn.jp`, `holodex.net`, and `discord.com`.
 
 | Data                                                                                                  | Where it comes from                  | Why                                                                                                                 | Where it is kept               |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------ |

@@ -5,7 +5,7 @@ export function Default() {
         <GenericMessagePage>
             <p>
                 Welcome! To start, go to a Discord tab (or supported sites like
-                YouTube or SPWN) and open this extension again.
+                YouTube, SPWN, or Holodex) and open this extension again.
             </p>
         </GenericMessagePage>
     );

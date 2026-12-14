@@ -1,9 +1,11 @@
 import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
 import {
+    advanceHolodexPlayback,
     cleanupExtensionTest,
     createDiscordChannelPage,
     createDiscordInvalidPage,
+    createHolodexPage,
     createRandomWebpagePage,
     createSpwnPage,
     createTestExtension,
@@ -16,6 +18,9 @@ import {
     getManualSyncTimestamp,
     getSourceTimestamp,
     getYoutubeTimestamp,
+    holodexClipFixture,
+    holodexMultiviewFixture,
+    holodexWatchFixture,
     launchExtension,
     openPopup,
     readScrollerScrollTop,
@@ -40,6 +45,8 @@ const VOD_GUIDANCE =
     'To start, go to a YouTube livestream VOD or premiere to start syncing.';
 const NO_SOURCE_GUIDANCE =
     'To start, open a YouTube (or other supported sites) livestream VOD.';
+const HOLODEX_GUIDANCE =
+    'To start, go to a Holodex watch page or multiview for a livestream archive to start syncing.';
 const NO_DISCORD_TABS_GUIDANCE =
     'To start, open a channel in a web Discord tab.';
 
@@ -283,6 +290,265 @@ test('treats a live SPWN stream as not syncable', async () => {
     await popup
         .getByText('To start, go to a SPWN archive stream to start syncing.')
         .waitFor({ state: 'visible' });
+});
+
+test('syncs a Holodex archive to a Discord channel', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const holodexPage = await createHolodexPage(holodexWatchFixture);
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
+
+    await holodexPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByText('Fixture Holodex archive')
+        .waitFor({ state: 'visible' });
+
+    // the card backdrop is the YouTube thumbnail derived from the video id
+    await expect
+        .poll(() => popup.locator('[data-sync-card]').style())
+        .toContain('https://i.ytimg.com/vi/fixture-video/mqdefault.jpg');
+
+    // the offset reads the same as it does on the other sources
+    await expect
+        .poll(() => popup.getByRole('spinbutton').inputValue())
+        .toBe('3');
+
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 5_000 })
+        .toContain('Syncing');
+
+    await advanceHolodexPlayback(holodexPage);
+    const eventTimestamp = await getSourceTimestamp(serviceWorker, holodexPage);
+
+    // the stream started at 00:00:08 and playback sits at 1s, and the default
+    // offset of 3s is subtracted from the playback position: 00:00:08 + 1 - 3
+    expect(eventTimestamp).toBe('2024-01-01T00:00:06.000Z');
+
+    await expectLatestChatVisibility(discordPage, eventTimestamp, true);
+});
+
+test('re-anchors when a Holodex watch page switches videos without reloading', async () => {
+    const serviceWorker = await launchExtension();
+    const holodexPage = await createHolodexPage(holodexWatchFixture);
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
+
+    await holodexPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByText('Fixture Holodex archive')
+        .waitFor({ state: 'visible' });
+
+    // the page swaps the store's video and its route without a reload
+    await holodexPage.evaluate(() => {
+        history.pushState({}, '', '/watch/fixture-video-2');
+
+        const fixture = (
+            globalThis as unknown as {
+                holodexFixture: {
+                    video: Record<string, unknown>;
+                    watchView: { currentTime: number };
+                };
+            }
+        ).holodexFixture;
+
+        fixture.video['id'] = 'fixture-video-2';
+        fixture.video['title'] = 'Fixture Holodex archive two';
+        fixture.video['start_actual'] = '2024-01-01T02:00:00.000Z';
+        fixture.watchView.currentTime = 30;
+    });
+
+    await expect
+        .poll(
+            () =>
+                popup
+                    .getByText('Fixture Holodex archive two')
+                    .waitFor({ state: 'visible' }),
+            { timeout: 10_000 },
+        )
+        .toBeUndefined();
+
+    // 02:00:00 + 30s of playback - the default 3s offset
+    await expect
+        .poll(() => getSourceTimestamp(serviceWorker, holodexPage), {
+            timeout: 10_000,
+        })
+        .toBe('2024-01-01T02:00:27.000Z');
+});
+
+test('treats a Holodex clip as not syncable', async () => {
+    const serviceWorker = await launchExtension();
+    const holodexPage = await createHolodexPage(
+        holodexClipFixture,
+        'https://holodex.net/watch/fixture-clip',
+    );
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
+
+    await holodexPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+
+    // a clip has no broadcast window, so the popup shows guidance
+    await popup.getByText(HOLODEX_GUIDANCE).waitFor({ state: 'visible' });
+});
+
+test('treats a scheduled or ongoing Holodex stream as not syncable', async () => {
+    const serviceWorker = await launchExtension();
+    const holodexPage = await createHolodexPage(holodexWatchFixture);
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
+
+    await holodexPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+    await popup
+        .getByText('Fixture Holodex archive')
+        .waitFor({ state: 'visible' });
+
+    // the archive becomes an ongoing stream: it keeps its start time, but has
+    // no complete archive to sync to
+    await holodexPage.evaluate(() => {
+        const fixture = (
+            globalThis as unknown as {
+                holodexFixture: { video: Record<string, unknown> };
+            }
+        ).holodexFixture;
+
+        fixture.video['status'] = 'live';
+        fixture.video['end_actual'] = null;
+    });
+
+    await popup.getByText(HOLODEX_GUIDANCE).waitFor({ state: 'visible' });
+    await expect
+        .poll(() => readYoutubeTimestamp(serviceWorker, holodexPage), {
+            timeout: 5_000,
+        })
+        .toBeNull();
+
+    // and again while it has only been scheduled, even with a time to anchor on
+    await holodexPage.evaluate(() => {
+        const fixture = (
+            globalThis as unknown as {
+                holodexFixture: { video: Record<string, unknown> };
+            }
+        ).holodexFixture;
+
+        fixture.video['status'] = 'upcoming';
+        fixture.video['start_actual'] = null;
+        fixture.video['available_at'] = '2027-01-01T00:00:00.000Z';
+    });
+
+    await expect
+        .poll(() => readYoutubeTimestamp(serviceWorker, holodexPage), {
+            timeout: 5_000,
+        })
+        .toBeNull();
+    await popup.getByText(HOLODEX_GUIDANCE).waitFor({ state: 'visible' });
+});
+
+test('follows the unmuted cell in a Holodex multiview and keeps syncing when it changes', async () => {
+    const serviceWorker = await launchExtension();
+    const discordPage = await createDiscordChannelPage(
+        CHANNELS[0],
+        456,
+        SERVER_NAME,
+    );
+    const holodexPage = await createHolodexPage(
+        holodexMultiviewFixture,
+        'https://holodex.net/multiview/fixture-layout',
+    );
+    await waitForContentScript(
+        serviceWorker,
+        discordPage,
+        'get_tab_information',
+    );
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
+
+    await holodexPage.bringToFront();
+    const popup = await openPopup(serviceWorker);
+
+    // the unmuted cell is the one the user is listening to
+    await popup
+        .getByText('Fixture multiview listened')
+        .waitFor({ state: 'visible' });
+
+    const syncButton = popup.getByRole('button', {
+        name: new RegExp(CHANNELS[0], 'i'),
+    });
+    await syncButton.click();
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 5_000 })
+        .toContain('Syncing');
+
+    await advanceHolodexPlayback(holodexPage);
+    const firstTimestamp = await getSourceTimestamp(serviceWorker, holodexPage);
+
+    // 00:00:20 + 6.25s of playback - the default 3s offset
+    expect(firstTimestamp).toBe('2024-01-01T00:00:23.250Z');
+    await expectLatestChatVisibility(discordPage, firstTimestamp, true);
+
+    // the other cell is unmuted, the way the page does when it is focused
+    await holodexPage.evaluate(() => {
+        const cells = (
+            globalThis as unknown as {
+                holodexFixture: {
+                    layoutContent: Record<string, { muted?: boolean }>;
+                };
+            }
+        ).holodexFixture.layoutContent;
+
+        const quiet = cells['cell_quiet'];
+        const listened = cells['cell_listened'];
+
+        if (quiet) {
+            quiet.muted = false;
+        }
+
+        if (listened) {
+            listened.muted = true;
+        }
+    });
+
+    // the sync survives the cell change and re-anchors on the other stream
+    await expect
+        .poll(() => syncButton.textContent(), { timeout: 10_000 })
+        .toContain('Syncing');
+    await expect
+        .poll(() => getSourceTimestamp(serviceWorker, holodexPage), {
+            timeout: 10_000,
+        })
+        .toBe('2024-01-01T00:00:08.500Z');
 });
 
 test('syncs two of three Discord channels and scrolls only those channels', async () => {
@@ -1205,6 +1471,7 @@ test('lists open source tabs and starts syncing when one is chosen', async () =>
     );
     const youtubePage = await createYouTubePage(youtubeFinishedFixture);
     const spwnPage = await createSpwnPage(spwnStreamingFixture);
+    const holodexPage = await createHolodexPage(holodexWatchFixture);
     await waitForContentScript(
         serviceWorker,
         discordPage,
@@ -1212,17 +1479,25 @@ test('lists open source tabs and starts syncing when one is chosen', async () =>
     );
     await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
     await waitForContentScript(serviceWorker, spwnPage, 'fetch_spwn_info');
+    await waitForContentScript(
+        serviceWorker,
+        holodexPage,
+        'fetch_holodex_info',
+    );
 
-    // open the Discord popup with a YouTube and a SPWN source tab open
+    // open the Discord popup with a YouTube, a SPWN and a Holodex source open
     await discordPage.bringToFront();
     const popup = await openPopup(serviceWorker);
 
-    // both sources appear in the single list
+    // all three sources appear in the single list
     await popup.getByText('Sync with').waitFor({ state: 'visible' });
     await popup
         .getByText('Fixture finished livestream')
         .waitFor({ state: 'visible' });
     await popup.getByText('Fixture SPWN event').waitFor({ state: 'visible' });
+    await popup
+        .getByText('Fixture Holodex archive')
+        .waitFor({ state: 'visible' });
 
     // choosing the YouTube source starts a sync and switches to the sync view
     await popup

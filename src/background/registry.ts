@@ -668,7 +668,11 @@ function toSourceTabInformation(entry: SourceTabEntry): SourceTabInformation {
         };
     }
 
-    return { ...common, type: 'spwn', metadata: entry.metadata };
+    if (entry.type === 'spwn') {
+        return { ...common, type: 'spwn', metadata: entry.metadata };
+    }
+
+    return { ...common, type: 'holodex', metadata: entry.metadata };
 }
 
 export async function getSourceTabInformation(

@@ -6,10 +6,12 @@
     "action": {
         "default_popup": "popup/index.html"
     },
+    "minimum_chrome_version": "111",
     "host_permissions": [
         "https://www.youtube.com/*",
         "https://spwn.jp/*",
         "https://www.spwn.jp/*",
+        "https://holodex.net/*",
         "https://discord.com/*"
     ],
     "permissions": ["storage"],
@@ -21,6 +23,15 @@
         {
             "js": ["spwn/script.js"],
             "matches": ["https://spwn.jp/*", "https://www.spwn.jp/*"]
+        },
+        {
+            "js": ["holodex/page.js"],
+            "matches": ["https://holodex.net/*"],
+            "world": "MAIN"
+        },
+        {
+            "js": ["holodex/script.js"],
+            "matches": ["https://holodex.net/*"]
         },
         {
             "js": ["discord/script.js"],

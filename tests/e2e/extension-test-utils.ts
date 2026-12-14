@@ -174,6 +174,9 @@ export const youtubeMalformedFixture = readFixture(
 );
 export const youtubePremiereFixture = readFixture('youtube_premiere.html');
 export const spwnStreamingFixture = readFixture('spwn_streaming.html');
+export const holodexWatchFixture = readFixture('holodex_watch.html');
+export const holodexClipFixture = readFixture('holodex_clip.html');
+export const holodexMultiviewFixture = readFixture('holodex_multiview.html');
 export const discordFixture = readFixture('discord_channel.html');
 export const discordInvalidPageFixture = readFixture(
     'discord_invalid_page.html',
@@ -416,6 +419,25 @@ export async function createSpwnPage(
     return page;
 }
 
+/**
+ * Opens a Holodex tab and serves a fixture at a real `holodex.net` URL.
+ *
+ * Unlike the other sources, Holodex keeps the start time in a Vue store that only
+ * the page's own JS context can reach, so the fixture has to define `#app.__vue__`
+ * rather than only rendering the DOM the extension reads.
+ */
+export async function createHolodexPage(
+    fixture: string,
+    url = 'https://holodex.net/watch/fixture-video',
+): Promise<Page> {
+    const page = await getContext().newPage();
+    await page.route('https://holodex.net/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: fixture }),
+    );
+    await page.goto(url);
+    return page;
+}
+
 /** Opens a non-YouTube/non-Discord page for the popup's fallback mode. */
 export async function createRandomWebpagePage(): Promise<Page> {
     const page = await getContext().newPage();
@@ -435,13 +457,17 @@ export async function createRandomWebpagePage(): Promise<Page> {
  *
  * Content scripts register themselves instead of answering a probe, so the
  * `probe` argument selects which registration to wait for: either source probe
- * (`fetch_info`, `fetch_spwn_info`) for a source tab, `get_tab_information`
- * for a Discord tab.
+ * (`fetch_info`, `fetch_spwn_info`, `fetch_holodex_info`) for a source tab,
+ * `get_tab_information` for a Discord tab.
  */
 export async function waitForContentScript(
     serviceWorker: Worker,
     page: Page,
-    probe: 'fetch_info' | 'fetch_spwn_info' | 'get_tab_information',
+    probe:
+        | 'fetch_info'
+        | 'fetch_spwn_info'
+        | 'fetch_holodex_info'
+        | 'get_tab_information',
 ): Promise<void> {
     const tabId = await getTabId(serviceWorker, page.url());
     const kind = probe === 'get_tab_information' ? 'discord' : 'youtube';
@@ -573,6 +599,48 @@ export async function getYoutubeTimestamp(
 /** Source-agnostic alias for `getYoutubeTimestamp`. */
 export const getSourceTimestamp = getYoutubeTimestamp;
 
+/**
+ * Moves a Holodex fixture's playback forward by one second.
+ *
+ * Holodex has no `<video>` the extension can listen to: its players are
+ * cross-origin YouTube iframes, and the page publishes `currentTime` itself.
+ * So a test advances every position the fixture exposes - the watch view's
+ * component, or each multiview cell - the same way the page's own 500ms timer
+ * would. Resolves only once the background has cached the new timestamp.
+ */
+export async function advanceHolodexPlayback(page: Page): Promise<void> {
+    const serviceWorker = getActiveServiceWorker();
+    const tabId = await getTabId(serviceWorker, page.url());
+    const previousTimestamp = await readPlaybackTimestamp(serviceWorker, tabId);
+
+    await page.evaluate(() => {
+        const fixture = (
+            globalThis as unknown as {
+                holodexFixture: {
+                    watchView?: { currentTime: number };
+                    layoutContent?: Record<string, { currentTime?: unknown }>;
+                };
+            }
+        ).holodexFixture;
+
+        if (fixture.watchView) {
+            fixture.watchView.currentTime += 1;
+        }
+
+        for (const cell of Object.values(fixture.layoutContent ?? {})) {
+            if (typeof cell.currentTime === 'number') {
+                cell.currentTime += 1;
+            }
+        }
+    });
+
+    await expect
+        .poll(() => readPlaybackTimestamp(serviceWorker, tabId), {
+            timeout: 5_000,
+        })
+        .not.toBe(previousTimestamp);
+}
+
 export type ActionBadge = {
     /** The badge glyph; empty when no badge is shown. */
     text: string;
@@ -658,9 +726,7 @@ export async function setVideoDuration(
                 target: { tabId },
                 world: 'ISOLATED',
                 func: (duration: number, videoSelector: string) => {
-                    const video = document.querySelector(
-                        videoSelector,
-                    ) as HTMLVideoElement | null;
+                    const video = document.querySelector(videoSelector);
                     if (!video) {
                         return;
                     }

@@ -182,6 +182,17 @@ async function resolveTabContext(tabId: number): Promise<TabContext> {
     return { kind: 'other' };
 }
 
+async function sendDiscordMessage(
+    tabId: number,
+    message: DiscordContentMessage,
+): Promise<void> {
+    try {
+        await chrome.tabs.sendMessage(tabId, message);
+    } catch {
+        // The tab may have closed between listing it and sending.
+    }
+}
+
 async function forwardTimestamp(
     sourceTabId: number,
     timestamp: string | null,
@@ -198,12 +209,10 @@ async function forwardTimestamp(
 
     await Promise.all(
         targetTabIds.map((tabId) =>
-            chrome.tabs
-                .sendMessage(tabId, {
-                    type: 'video_timeupdate',
-                    timestamp,
-                } satisfies DiscordContentMessage)
-                .catch(() => undefined),
+            sendDiscordMessage(tabId, {
+                type: 'video_timeupdate',
+                timestamp,
+            }),
         ),
     );
 }
@@ -220,12 +229,10 @@ async function tickManualSyncs(): Promise<void> {
 
     await Promise.all(
         targets.map(({ tabId, timestamp }) =>
-            chrome.tabs
-                .sendMessage(tabId, {
-                    type: 'video_timeupdate',
-                    timestamp,
-                } satisfies DiscordContentMessage)
-                .catch(() => undefined),
+            sendDiscordMessage(tabId, {
+                type: 'video_timeupdate',
+                timestamp,
+            }),
         ),
     );
 }
@@ -410,6 +417,22 @@ async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
     }
 }
 
+async function respondToPopupRequest(
+    request: PopupRequest,
+    sendResponse: (response: unknown) => void,
+): Promise<void> {
+    try {
+        const response = await handlePopupRequest(request);
+
+        sendResponse(response ?? null);
+    } catch (error: unknown) {
+        // The popup only sees a null response, so the request type has to be
+        // logged here for either console to be useful.
+        console.error(`Failed to handle a "${request.type}" request`, error);
+        sendResponse(null);
+    }
+}
+
 function run() {
     console.log(`${APP_NAME} VOD service worker is running.`);
 
@@ -426,17 +449,7 @@ function run() {
         // Requests must always answer, or the caller waits until the port
         // closes on it.
         if (isPopupRequest(request)) {
-            void handlePopupRequest(request)
-                .then((response) => sendResponse(response ?? null))
-                .catch((error: unknown) => {
-                    // The popup only sees a null response, so the request type
-                    // has to be logged here for either console to be useful.
-                    console.error(
-                        `Failed to handle a "${request.type}" request`,
-                        error,
-                    );
-                    sendResponse(null);
-                });
+            void respondToPopupRequest(request, sendResponse);
 
             return true;
         }

@@ -18,6 +18,14 @@ function isDiscordContentMessage(
     );
 }
 
+async function postContentMessage(message: ContentMessage): Promise<void> {
+    try {
+        await chrome.runtime.sendMessage(message);
+    } catch {
+        // The service worker may be restarting; the next report re-sends.
+    }
+}
+
 /**
  * Derives the channel identity from the tab's own URL and title. Discord titles
  * look like `(1) Discord | #general | My Server`, so the unread badge has to be
@@ -295,12 +303,10 @@ function run(): void {
 
         lastReport = serialized;
 
-        void chrome.runtime
-            .sendMessage({
-                type: 'update_discord_tab',
-                report: tabReport,
-            } satisfies ContentMessage)
-            .catch(() => undefined);
+        void postContentMessage({
+            type: 'update_discord_tab',
+            report: tabReport,
+        });
     }
 
     report();
@@ -326,9 +332,7 @@ function run(): void {
     document.addEventListener('visibilitychange', report);
 
     window.addEventListener('pagehide', () => {
-        void chrome.runtime
-            .sendMessage({ type: 'unregister_tab' } satisfies ContentMessage)
-            .catch(() => undefined);
+        void postContentMessage({ type: 'unregister_tab' });
     });
 
     window.addEventListener('pageshow', (event) => {

@@ -38,14 +38,17 @@ export function Discord() {
     const syncingSourceTabId =
         syncOwner?.kind === 'source' ? syncOwner.sourceTabId : null;
 
-    function handleStopSourceSync() {
+    async function performStopSourceSync() {
         if (syncOwner?.kind !== 'source' || !tabInformation) {
             return;
         }
 
-        void stopSourceSync(syncOwner.sourceTabId, tabInformation.id).then(() =>
-            invalidateSyncState(queryClient),
-        );
+        await stopSourceSync(syncOwner.sourceTabId, tabInformation.id);
+        invalidateSyncState(queryClient);
+    }
+
+    function handleStopSourceSync() {
+        void performStopSourceSync();
     }
 
     const {

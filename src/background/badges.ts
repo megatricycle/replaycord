@@ -14,17 +14,23 @@ const applied = new Map<number, BadgeState>();
 async function applyBadge(tabId: number, state: BadgeState): Promise<void> {
     const color = state === 'playing' ? PLAYING_COLOR : PAUSED_COLOR;
 
-    await Promise.all([
-        chrome.action.setBadgeText({ tabId, text: BADGE_TEXT }),
-        chrome.action.setBadgeBackgroundColor({ tabId, color }),
-        chrome.action.setBadgeTextColor({ tabId, color }),
-    ]).catch(() => undefined);
+    try {
+        await Promise.all([
+            chrome.action.setBadgeText({ tabId, text: BADGE_TEXT }),
+            chrome.action.setBadgeBackgroundColor({ tabId, color }),
+            chrome.action.setBadgeTextColor({ tabId, color }),
+        ]);
+    } catch {
+        // The badge is cosmetic; a tab that closed mid-update is not an error.
+    }
 }
 
 async function clearBadge(tabId: number): Promise<void> {
-    await chrome.action
-        .setBadgeText({ tabId, text: '' })
-        .catch(() => undefined);
+    try {
+        await chrome.action.setBadgeText({ tabId, text: '' });
+    } catch {
+        // The tab may already be gone.
+    }
 }
 
 async function refreshOnce(): Promise<void> {

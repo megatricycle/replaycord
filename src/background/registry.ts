@@ -115,9 +115,9 @@ async function pruneDeadTabs(): Promise<void> {
  * every mutation waits on it - otherwise the first popup query after a
  * service-worker restart would see an empty registry and report no open tabs.
  */
-const ready: Promise<void> = chrome.storage.session
-    .get(REGISTRY_KEY)
-    .then((storedState) => {
+const ready: Promise<void> = (async () => {
+    try {
+        const storedState = await chrome.storage.session.get(REGISTRY_KEY);
         const stored = storedState[REGISTRY_KEY];
 
         if (isStoredRegistryState(stored)) {
@@ -129,11 +129,12 @@ const ready: Promise<void> = chrome.storage.session
                 sourceOffsets: stored.sourceOffsets ?? {},
             };
         }
-    })
-    .then(pruneDeadTabs)
-    .catch((error: unknown) => {
+
+        await pruneDeadTabs();
+    } catch (error: unknown) {
         console.error('Failed to load the tab registry', error);
-    });
+    }
+})();
 
 let queue: Promise<unknown> = ready;
 
@@ -142,14 +143,23 @@ async function mutate<T>(applyChange: () => T): Promise<T> {
     await ready;
 
     let result!: T;
-    const operation = queue.then(async () => {
+    const operation = (async () => {
+        await queue;
         result = applyChange();
         await persist();
         notifyMutationListeners();
-    });
+    })();
 
     // Keep the chain alive even if a single write fails.
-    queue = operation.catch(() => undefined);
+    queue = (async () => {
+        try {
+            await operation;
+        } catch {
+            // Swallowed so the next mutation still runs; the caller below
+            // still sees the failure.
+        }
+    })();
+
     await operation;
 
     return result;

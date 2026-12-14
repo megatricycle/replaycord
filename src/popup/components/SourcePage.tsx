@@ -72,20 +72,32 @@ export function SourcePage({ source }: SourcePageProps) {
         invalidateSourceView(queryClient);
     }
 
-    function handleSync(tabId: number) {
+    async function performSync(tabId: number) {
         if (!tabInformation) {
             return;
         }
 
-        void startSourceSync(tabInformation.id, tabId).then(refresh);
+        await startSourceSync(tabInformation.id, tabId);
+
+        refresh();
+    }
+
+    function handleSync(tabId: number) {
+        void performSync(tabId);
+    }
+
+    async function performUnsync(tabId: number) {
+        if (!tabInformation) {
+            return;
+        }
+
+        await stopSourceSync(tabInformation.id, tabId);
+
+        refresh();
     }
 
     function handleUnsync(tabId: number) {
-        if (!tabInformation) {
-            return;
-        }
-
-        void stopSourceSync(tabInformation.id, tabId).then(refresh);
+        void performUnsync(tabId);
     }
 
     function toggleSync(tabId: number) {

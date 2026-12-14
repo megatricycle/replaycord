@@ -41,21 +41,27 @@ export function DiscordSyncSelector({
         refetchInterval: (query) => pollWhileHealthy(query),
     });
 
+    async function performSync(sourceTabId: number) {
+        await startSourceSync(sourceTabId, discordTabId);
+        invalidateSyncState(queryClient);
+    }
+
+    async function performManualSync() {
+        await startManualSync(discordTabId);
+        await queryClient.invalidateQueries({
+            queryKey: queryKeys.discordTabInformation,
+        });
+        await queryClient.invalidateQueries({
+            queryKey: queryKeys.manualSync,
+        });
+    }
+
     function handleSync(sourceTabId: number) {
-        void startSourceSync(sourceTabId, discordTabId).then(() =>
-            invalidateSyncState(queryClient),
-        );
+        void performSync(sourceTabId);
     }
 
     function handleManualSync() {
-        void startManualSync(discordTabId).then(() => {
-            void queryClient.invalidateQueries({
-                queryKey: queryKeys.discordTabInformation,
-            });
-            void queryClient.invalidateQueries({
-                queryKey: queryKeys.manualSync,
-            });
-        });
+        void performManualSync();
     }
 
     if (isLoading || !sourceTabs) {

@@ -70,6 +70,14 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
         });
     }
 
+    async function saveTime(value: string) {
+        await updateManualSync(discordTabId, {
+            currentDateTime: new Date(value).toISOString(),
+        });
+
+        refresh();
+    }
+
     function handleTimeChange(value: string) {
         setDraft(value);
 
@@ -77,28 +85,37 @@ export function ManualSync({ discordTabId, channelName }: ManualSyncProps) {
             return;
         }
 
-        void updateManualSync(discordTabId, {
-            currentDateTime: new Date(value).toISOString(),
-        }).then(refresh);
+        void saveTime(value);
     }
 
-    function handleTogglePause() {
+    async function togglePause() {
         if (!manualSyncState) {
             return;
         }
 
-        void updateManualSync(discordTabId, {
+        await updateManualSync(discordTabId, {
             isPaused: !manualSyncState.isPaused,
-        }).then(refresh);
+        });
+
+        refresh();
+    }
+
+    function handleTogglePause() {
+        void togglePause();
+    }
+
+    async function performStop() {
+        await stopManualSync(discordTabId);
+
+        invalidateSyncState(queryClient);
+
+        await queryClient.invalidateQueries({
+            queryKey: queryKeys.manualSync,
+        });
     }
 
     function handleStop() {
-        void stopManualSync(discordTabId).then(() => {
-            invalidateSyncState(queryClient);
-            void queryClient.invalidateQueries({
-                queryKey: queryKeys.manualSync,
-            });
-        });
+        void performStop();
     }
 
     if (error) {

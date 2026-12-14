@@ -15,6 +15,14 @@ const INSPECT_DEBOUNCE_MS = 150;
  */
 const PENDING_RETRY_MS = 1000;
 
+async function postContentMessage(message: ContentMessage): Promise<void> {
+    try {
+        await chrome.runtime.sendMessage(message);
+    } catch {
+        // The service worker may be restarting; the next report re-sends.
+    }
+}
+
 /**
  * Reports a tab's state and its playback timestamp to the background.
  *
@@ -46,22 +54,18 @@ export function createReporter<Report extends SourceTabReport>({
         lastReport = serialized;
         lastReportedTimestamp = timestamp;
 
-        void chrome.runtime
-            .sendMessage({
-                type: 'update_source_tab',
-                report,
-                timestamp,
-            } satisfies ContentMessage)
-            .catch(() => undefined);
+        void postContentMessage({
+            type: 'update_source_tab',
+            report,
+            timestamp,
+        });
     }
 
     function sendTimestamp(): void {
-        void chrome.runtime
-            .sendMessage({
-                type: 'video_timeupdate',
-                timestamp: getTimestamp(),
-            } satisfies ContentMessage)
-            .catch(() => undefined);
+        void postContentMessage({
+            type: 'video_timeupdate',
+            timestamp: getTimestamp(),
+        });
     }
 
     /**
@@ -227,9 +231,7 @@ export function startInspectionLoop({
             timer = null;
         }
 
-        void chrome.runtime
-            .sendMessage({ type: 'unregister_tab' } satisfies ContentMessage)
-            .catch(() => undefined);
+        void postContentMessage({ type: 'unregister_tab' });
     });
 
     window.addEventListener('pageshow', (event) => {

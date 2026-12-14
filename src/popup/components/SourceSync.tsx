@@ -33,10 +33,14 @@ export function SourceSync({
 
     const currentTimestamp = timestamp ? new Date(timestamp) : null;
 
+    async function applyOptionChange(option: Partial<SourceSyncOptions>) {
+        await updateSourceSyncOptions(tabId, option);
+
+        invalidateSourceView(queryClient);
+    }
+
     function handleOptionChange(option: Partial<SourceSyncOptions>) {
-        void updateSourceSyncOptions(tabId, option).then(() => {
-            invalidateSourceView(queryClient);
-        });
+        void applyOptionChange(option);
     }
 
     function handleTogglePause() {

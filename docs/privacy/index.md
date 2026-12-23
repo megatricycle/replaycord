@@ -5,7 +5,7 @@ permalink: /privacy/
 ---
 
 **Last updated:** 14 December 2026
-**Version:** 1.0
+**Version:** 1.0.1
 
 Replaycord ("the extension", "we") is a browser extension that keeps a Discord
 channel scrolled to the point in time that matches what you are watching on a

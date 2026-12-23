@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "Replaycord - Scroll Discord to livestream VODs",
     "description": "Automatically scroll Discord chat to match the livestream VOD you're watching",
-    "version": "1.0",
+    "version": "1.0.1",
     "action": {
         "default_popup": "popup/index.html"
     },

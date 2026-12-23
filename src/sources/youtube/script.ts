@@ -300,14 +300,18 @@ function parseMetadata(rawMicroformat: string | null): MetadataParseResult {
             ? parsedMicroformat.author
             : '';
 
+    // YouTube only records a `publication` (a broadcast window) for content
+    // that aired live - a livestream archive or a premiere. A regular uploaded
+    // video has no `publication` entry at all; it carries an `uploadDate`
+    // instead. So its absence means "nothing to sync here", not "the page is
+    // still rendering": a page that has not rendered its microformat yet has
+    // none at all (or one without an `@id`), which the checks above catch.
     const firstPublication = Array.isArray(parsedMicroformat.publication)
         ? parsedMicroformat.publication[0]
         : undefined;
 
-    // A watch page always has a publication, so its absence means the page is
-    // still rendering rather than that this is something other than a video.
     if (!isRecord(firstPublication)) {
-        return { kind: 'not-yet' };
+        return { kind: 'not-a-vod' };
     }
 
     const publication = firstPublication;

@@ -35,6 +35,7 @@ import {
     youtubeOngoingFixture,
     youtubePendingMetadataFixture,
     youtubePremiereFixture,
+    youtubeRegularVideoFixture,
 } from './extension-test-utils';
 
 afterEach(cleanupExtensionTest);
@@ -1314,6 +1315,22 @@ test('an ongoing livestream shows the VOD guidance', async () => {
 
     // direct the user to a finished livestream VOD
     await popup.getByText(VOD_GUIDANCE).waitFor({ state: 'visible' });
+});
+
+test('a regular uploaded video shows the VOD guidance', async () => {
+    const serviceWorker = await launchExtension();
+    const youtubePage = await createYouTubePage(youtubeRegularVideoFixture);
+    await waitForContentScript(serviceWorker, youtubePage, 'fetch_info');
+
+    // open the popup on the regular video
+    await youtubePage.bringToFront();
+
+    const popup = await openPopup(serviceWorker);
+
+    // a regular video has no broadcast window, so it settles on the guidance
+    // page instead of waiting forever for metadata that will never arrive
+    await popup.getByText(VOD_GUIDANCE).waitFor({ state: 'visible' });
+    expect(await popup.locator('[role="status"]').count()).toBe(0);
 });
 
 test('a YouTube homepage shows the VOD guidance', async () => {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>Fixture regular video</title>
+        <div id="microformat">
+            <script type="application/ld+json">
+                {
+                    "@context": "https://schema.org",
+                    "@type": "VideoObject",
+                    "description": "Fixture regular video description",
+                    "duration": "PT362S",
+                    "embedUrl": "https://www.youtube.com/embed/fixture-video",
+                    "name": "Fixture regular video",
+                    "thumbnailUrl": ["https://example.test/thumbnail.jpg"],
+                    "uploadDate": "2024-01-01T23:59:58-08:00",
+                    "@id": "https://www.youtube.com/watch?v=fixture-video",
+                    "interactionStatistic": [
+                        {
+                            "@type": "InteractionCounter",
+                            "interactionType": "https://schema.org/WatchAction",
+                            "userInteractionCount": "947"
+                        }
+                    ],
+                    "genre": "People & Blogs",
+                    "author": "Fixture channel"
+                }
+            </script>
+        </div>
+        <div id="info-strings"><yt-formatted-string></yt-formatted-string></div>
+    </head>
+    <body>
+        <video class="video-stream"></video>
+    </body>
+</html>

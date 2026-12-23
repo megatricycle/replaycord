@@ -168,6 +168,9 @@ export const youtubePendingMetadataFixture = readFixture(
 export const youtubeOngoingFixture = readFixture(
     'youtube_ongoing_livestream.html',
 );
+export const youtubeRegularVideoFixture = readFixture(
+    'youtube_regular_video.html',
+);
 export const youtubeHomepageFixture = readFixture('youtube_homepage.html');
 export const youtubeMalformedFixture = readFixture(
     'youtube_malformed_metadata.html',
